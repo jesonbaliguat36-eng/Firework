@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Happy New Year 2027</title>
+<meta name="claude:search" content="A New Year 2027 fireworks show over a night skyline. Tap the sky to launch fireworks. A silent digital greeting card.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#050915}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.greet{position:fixed;left:0;right:0;top:38%;text-align:center;pointer-events:none;color:#f6ead2;font:500 clamp(34px,9vw,76px)/1.15 "Cormorant Garamond",Georgia,serif;text-shadow:0 0 24px #000}
+.greet small{display:block;font-size:.4em;color:#c9cfe0}
+button{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));padding:12px 26px;border:1px solid #f6ead2;border-radius:30px;background:#050915cc;color:#f6ead2;font:18px Georgia,serif;cursor:pointer;white-space:nowrap}
+.d{display:inline-grid}
+.d i{grid-area:1/1;font-style:normal;animation:out 1s 1.5s forwards}
+.d i+i{opacity:0;animation-name:in}
+@keyframes out{to{transform:translateY(80%) rotate(25deg);opacity:0}}
+@keyframes in{from{transform:translateY(-80%);opacity:0}to{transform:none;opacity:1}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<script>
+const c = document.getElementById('sky'), x = c.getContext('2d');
+let running = false;
+const month = new Date().getMonth();
+const season = [8,22,52, 34,10,38, 4,34,30, 40,16,6].slice(Math.floor(((month + 1) % 12) / 3) * 3).slice(0, 3).join(',');
+document.body.style.background = `rgb(${season})`;
+let W, H, stars = [], town = [], rockets = [], sparks = [], audio, noise, muted = true, next = 0;
+const colors = ['255,196,90','255,95,120','110,190,255','130,240,160','240,240,255'];
+const rand = (a, b) => a + Math.random() * (b - a);
+
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  c.width = W * d; c.height = H * d;
+  x.setTransform(d, 0, 0, d, 0, 0);
+  x.fillStyle = `rgb(${season})`; x.fillRect(0, 0, W, H);
+  stars = Array.from({length: 90}, () => [rand(0, W), rand(0, H * .7), rand(.4, 1.3)]);
+  town = [];
+  for (let i = 0; i < W;) {
+    const w = rand(28, 70), h = rand(40, H * .17), lights = [];
+    for (let j = 0; j < 5; j++) lights.push([i + rand(4, w - 6), H - rand(6, h - 6)]);
+    town.push({x: i, w, h, lights});
+    i += w;
+  }
+}
+addEventListener('resize', resize);
+resize();
+
+function sound(length, freq, volume, delay = 0) {
+  if (!audio || muted) return;
+  const t = audio.currentTime + delay;
+  const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  s.buffer = noise; f.type = 'lowpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(volume, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + length);
+  s.connect(f).connect(g).connect(audio.out);
+  s.start(t); s.stop(t + length);
+}
+
+function launch(tx, ty) {
+  rockets.push({x: tx + rand(-30, 30), y: H, sx: 0, tx, ty, p: 0});
+  rockets[rockets.length - 1].sx = rockets[rockets.length - 1].x;
+}
+
+function burst(bx, by, small) {
+  const color = colors[Math.floor(rand(0, colors.length))];
+  const power = Math.max(7, Math.min(W, 900) / 80) * rand(.8, 1.2);
+  const count = small ? 60 : sparks.length > 1500 ? 120 : 280;
+  if (!small && sparks.length < 2500) {
+    setTimeout(() => {
+      if (!running) return;
+      const n = Math.floor(rand(2, 8));
+      for (let k = 0; k < n; k++) {
+        const a = rand(0, Math.PI * 2), d = power * rand(8, 20);
+        burst(bx + Math.cos(a) * d, by + Math.sin(a) * d + 20, true);
+      }
+    }, rand(350, 700));
+  }
+  for (let i = 0; i < count; i++) {
+    const a = rand(0, Math.PI * 2), v = power * (small ? .45 : 1) * (i % 3 ? Math.sqrt(Math.random()) : rand(.92, 1));
+    sparks.push({x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, fade: rand(.008, .017), color});
+  }
+  sound(.12, 3500, .7);
+  sound(2.2, 220, 1);
+  sound(1.4, 160, .5, .28);
+  sound(1.2, 120, .3, .6);
+  for (let i = 0; i < 35; i++) sound(rand(.02, .06), rand(3000, 9000), rand(.05, .2), rand(.35, 1.7));
+}
+
+function line(x1, y1, x2, y2, color, width) {
+  x.strokeStyle = color; x.lineWidth = width;
+  x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke();
+}
+
+function frame(now) {
+  x.fillStyle = `rgba(${season},.22)`; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#aab4d0';
+  stars.forEach(s => x.fillRect(s[0], s[1], s[2], s[2]));
+  if (running && now > next) {
+    if (sparks.length < 2000) launch(rand(0, W), rand(H * .03, H * .97));
+    next = now + rand(250, 600);
+  }
+  rockets = rockets.filter(r => {
+    const ox = r.x, oy = r.y;
+    r.p += .018;
+    const e = 1 - (1 - r.p) ** 2;
+    r.x = r.sx + (r.tx - r.sx) * e;
+    r.y = H + (r.ty - H) * e;
+    line(ox, oy, r.x, r.y, '#ffd9a0', 2);
+    if (r.p < 1) return true;
+    burst(r.x, r.y);
+    return false;
+  });
+  x.globalCompositeOperation = 'lighter';
+  sparks = sparks.filter(s => {
+    const ox = s.x, oy = s.y;
+    s.vx *= .97; s.vy = s.vy * .97 + .045;
+    s.x += s.vx; s.y += s.vy; s.life -= s.fade;
+    if (s.life <= 0) return false;
+    if (s.life > .35 || Math.random() > .4) line(ox, oy, s.x, s.y, `rgba(${s.color},${s.life})`, 1.8);
+    return true;
+  });
+  x.globalCompositeOperation = 'source-over';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function start() {
+  running = true;
+  next = 0;
+}
+c.addEventListener('pointerdown', e => { if (!running) start(); else launch(e.clientX, e.clientY); });
+start();
+
+</script>
+</body>
+</html>
